@@ -1,0 +1,18 @@
+class Node {
+  init(value, next) {
+    this.value = value;
+    this.next = next;
+  }
+}
+
+var head = nil;
+for (var i = 0; i < 5000; i = i + 1) {
+  head = Node(i, head);
+}
+
+var start = clock();
+var junk = nil;
+for (var i = 0; i < 100000; i = i + 1) {
+  junk = Node(i, nil);
+}
+print clock() - start;
