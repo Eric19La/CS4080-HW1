@@ -1,0 +1,30 @@
+// A "cache slot" pattern: repeatedly overwrite the SAME global and
+// the SAME field with a fresh instance, discarding the old one every
+// time. Without eager reclamation, every discarded instance waits for
+// the next mark-sweep cycle; with it, each one is freed the instant
+// it's overwritten.
+class Box {
+  init(value) {
+    this.value = value;
+  }
+}
+
+class Holder {
+  init(value) {
+    this.inner = value;
+  }
+}
+
+var start = clock();
+
+var g = Box(0);
+for (var i = 0; i < 200000; i = i + 1) {
+  g = Box(i); // old Box instance becomes garbage every iteration
+}
+
+var h = Holder(Box(0));
+for (var i = 0; i < 200000; i = i + 1) {
+  h.inner = Box(i); // old Box instance becomes garbage every iteration
+}
+
+print clock() - start;

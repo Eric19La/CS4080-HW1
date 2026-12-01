@@ -1,0 +1,85 @@
+// Exercises every refcounted storage path: globals, instance fields,
+// class methods (+ inheritance copying them), closures/upvalues, and
+// bound methods.
+
+class Box {
+  init(value) {
+    this.value = value;
+  }
+  get() {
+    return this.value;
+  }
+}
+
+// 1. Global reassignment: the first Box should be eagerly collectible
+// the instant the global is overwritten (no other reference exists).
+var g = Box(1);
+g = Box(2); // old Box(1) has zero references anywhere now
+print g.get(); // expect: 2
+
+// 2. Field reassignment: same idea, one level deeper.
+class Holder {
+  init(value) {
+    this.inner = value;
+  }
+}
+var h = Holder(Box(10));
+h.inner = Box(20); // old Box(10) has zero references now
+print h.inner.get(); // expect: 20
+
+// 3. Self-assignment should never spuriously free anything (retain
+// new before release old matters here).
+h.inner = h.inner;
+print h.inner.get(); // expect: 20
+
+// 4. Method redefinition / inheritance copying methods into a
+// subclass's own table (retainTableValues path).
+class Animal {
+  speak() { return "..."; }
+}
+class Dog < Animal {
+  speak() { return "Woof"; }
+}
+print Dog().speak(); // expect: Woof
+
+// 5. Closures/upvalues: a closure stored in a global, capturing a
+// local that gets closed when the enclosing function returns.
+fun makeCounter() {
+  var count = 0;
+  fun counter() {
+    count = count + 1;
+    return count;
+  }
+  return counter;
+}
+var c = makeCounter();
+print c(); // expect: 1
+print c(); // expect: 2
+c = makeCounter(); // old counter closure (and its closed-over upvalue)
+                    // now has zero references
+print c(); // expect: 1
+
+// 6. Bound methods: unbind, rebind, let the old one go.
+var b1 = g.get;
+g = Box(99);
+var b2 = g.get;
+print b1(); // expect: 2  (b1 still bound to the OLD Box(2) instance)
+print b2(); // expect: 99
+b1 = nil;   // old bound method (and the Box(2) instance it bound to,
+            // once b1 was its only reference) now collectible
+
+// 7. A chain of instances referencing each other through fields --
+// released one hop at a time when the outer field is cleared.
+class Node {
+  init(value) {
+    this.value = value;
+    this.next = nil;
+  }
+}
+var chain = Node(1);
+chain.next = Node(2);
+chain.next.next = Node(3);
+print chain.next.next.value; // expect: 3
+chain.next = nil; // drops Node(2) AND (transitively, via releaseChildren
+                   // cascading through Node(2)'s own field) Node(3) too
+print "done";
